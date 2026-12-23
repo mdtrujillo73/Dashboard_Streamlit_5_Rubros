@@ -25,7 +25,6 @@ APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = APP_DIR / "data"
 ASSETS_DIR = APP_DIR / "assets"
 PARQUET_MAIN = DATA_DIR / "contratacion_5_rubros_v3.parquet"
-PARQUET_AUDIT = DATA_DIR / "auditoria_excluidos.parquet"
 GEOJSON_PATH = DATA_DIR / "colombia_departamentos.geojson"
 LOGO_PATH = ASSETS_DIR / "Logo_CCE.png"
 
@@ -218,17 +217,28 @@ st.markdown(
     """
 <style>
     .stApp { background-color: #F4F6F9; }
-    .block-container { padding-top: 0.75rem; padding-bottom: 1.5rem; max-width: 1440px; }
+    [data-testid="stHeader"] {
+        background-color: rgba(244, 246, 249, 0.92);
+        height: 3rem;
+    }
+    .block-container,
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 3.6rem !important;
+        padding-bottom: 1.5rem !important;
+        max-width: 1440px;
+    }
 
     /* Institutional Header Banner */
     .cce-banner {
         background: linear-gradient(90deg, #18437F 0%, #103263 100%);
         border-radius: 12px 12px 0 0;
         padding: 14px 22px;
+        margin-top: 4px;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 18px;
+        gap: 14px;
         box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
     }
     .cce-banner-left { display: flex; align-items: center; gap: 16px; }
@@ -411,7 +421,7 @@ st.markdown(
 EXCEL_LOCAL = Path(r"c:\Users\USUARIO\Downloads\BMC\Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx")
 
 @st.cache_data(show_spinner="Cargando base Consolidado v3 1 (229.378 registros)...")
-def load_data() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+def load_data() -> tuple[pd.DataFrame, dict]:
     if not PARQUET_MAIN.exists():
         if EXCEL_LOCAL.exists():
             subprocess.run([sys.executable, str(APP_DIR / "preparar_datos.py")], check=True)
@@ -425,10 +435,9 @@ def load_data() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     is_tvec = df["Canal"] == "TVEC"
     df["SECOP_MM"] = np.where(~is_tvec, df["Valor_MM"], 0.0)
     df["TVEC_MM"] = np.where(is_tvec, df["Valor_MM"], 0.0)
-    df_aud = pd.read_parquet(PARQUET_AUDIT) if PARQUET_AUDIT.exists() else pd.DataFrame()
     with open(GEOJSON_PATH, "r", encoding="utf-8") as f:
         geojson = json.load(f)
-    return df, df_aud, geojson
+    return df, geojson
 
 
 def cce_blue_heatmap(df_num: pd.DataFrame, fmt_str: str) -> "pd.io.formats.style.Styler":
@@ -465,7 +474,7 @@ def cce_blue_heatmap(df_num: pd.DataFrame, fmt_str: str) -> "pd.io.formats.style
     return df_num.style.format(fmt_str).apply(_style_matrix, axis=None)
 
 
-df_raw, df_audit, colombia_geojson = load_data()
+df_raw, colombia_geojson = load_data()
 
 # ==============================================================================
 # BANNER INSTITUCIONAL SUPERIOR
@@ -591,15 +600,14 @@ val_amp_oport_mm = float(df[(df["Rubro"].isin(["1. Vigilancia", "2. Papelería",
 
 
 # ==============================================================================
-# NAVEGACIÓN PRINCIPAL EN 6 PESTAÑAS
+# NAVEGACIÓN PRINCIPAL EN 5 PESTAÑAS
 # ==============================================================================
-tab0, tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab0, tab1, tab2, tab3, tab4 = st.tabs([
     "🏠 Inicio y Storytelling",
     "🗺️ 1. Panorama y Mapa",
     "📊 2. Rubros y Evolución",
     "🛒 3. Tienda Virtual (TVEC)",
     "🏛️ 4. Entidades y Buscador",
-    "🔍 5. Comparativo y Auditoría",
 ])
 
 # ------------------------------------------------------------------------------
@@ -720,10 +728,10 @@ with tab0:
         st.markdown(
             """
             <div class="cce-callout">
-                <b>Fuente oficial activa:</b> <code>Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx</code>
-                (<b>229.378</b> registros/órdenes por <b>$77.659,47 MM</b>; 22 instrumentos TVEC válidos incluyendo
-                Papelería 2021 y Tiquetes 2021–2023, con depuración completa de atípicos: peajes INVIAS, Fonseca ×1.000,
-                La Mesa ×1.000, TransMiCable, Puerto Nare, El Cerrito, San Martín, El Espino, Neira y Tránsito Tunja). Consulta la pestaña <b>5. Comparativo y Auditoría</b> para el cruce vs. Estudio Presidencia.
+                <b>Fuente oficial:</b> <code>Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx</code>
+                (<b>229.378</b> registros/órdenes por <b>$77.659,47 MM</b>; 22 instrumentos TVEC válidos de Aseo,
+                Tecnología, Papelería y Tiquetes, excluyendo órdenes canceladas e instrumentos fuera de rubro).
+                Unidad monetaria unificada en Miles de Millones COP ($ MM).
             </div>
             """,
             unsafe_allow_html=True,
@@ -1251,140 +1259,6 @@ with tab4:
             },
         )
 
-
-# ------------------------------------------------------------------------------
-# TAB 5: EVALUACIÓN CONSOLIDADO v3 1 VS. v1 Y ESTUDIO PRESIDENCIA + ALERTAS
-# ------------------------------------------------------------------------------
-with tab5:
-    st.markdown("#### 🔍 Evaluación Consolidado v3 1 vs. Consolidado v1 y Estudio Presidencia")
-
-    pres_ref = {
-        "1. Vigilancia": 28646.63,
-        "2. Papelería": 2404.53,
-        "3. Tiquetes": 2294.40,
-        "4. Aseo y cafetería": 11156.67,
-        "5. Tecnología": 51954.09,
-    }
-    v1_ref = {
-        "1. Vigilancia": 20022.52,
-        "2. Papelería": 1986.45,
-        "3. Tiquetes": 2594.66,
-        "4. Aseo y cafetería": 10541.43,
-        "5. Tecnología": 46551.94,
-    }
-    v3_by_rub = df_raw.groupby("Rubro", observed=True)["Valor_MM"].sum().to_dict()
-
-    comp_rows = []
-    for r in RUBROS_ORDEN:
-        v3_val = float(v3_by_rub.get(r, 0.0))
-        v1_val = v1_ref[r]
-        pr_val = pres_ref[r]
-        comp_rows.append({
-            "Rubro": r,
-            "Consolidado v1 ($ MM)": round(v1_val, 2),
-            "Consolidado v3 1 ($ MM)": round(v3_val, 2),
-            "Cambio v3 vs v1 ($ MM)": round(v3_val - v1_val, 2),
-            "Estudio Presidencia ($ MM)": pr_val,
-            "Brecha v3 vs Presid. ($ MM)": round(v3_val - pr_val, 2),
-        })
-    comp_rows.append({
-        "Rubro": "TOTAL (SECOP + TVEC)",
-        "Consolidado v1 ($ MM)": round(sum(x["Consolidado v1 ($ MM)"] for x in comp_rows), 2),
-        "Consolidado v3 1 ($ MM)": round(sum(x["Consolidado v3 1 ($ MM)"] for x in comp_rows), 2),
-        "Cambio v3 vs v1 ($ MM)": round(sum(x["Cambio v3 vs v1 ($ MM)"] for x in comp_rows), 2),
-        "Estudio Presidencia ($ MM)": 96456.33,
-        "Brecha v3 vs Presid. ($ MM)": round(sum(x["Consolidado v3 1 ($ MM)"] for x in comp_rows) - 96456.33, 2),
-    })
-    comp_df = pd.DataFrame(comp_rows)
-
-    col_a1, col_a2 = st.columns([1.3, 1.0], gap="medium")
-    with col_a1:
-        st.dataframe(
-            comp_df,
-            hide_index=True,
-            width="stretch",
-            column_config={
-                "Consolidado v1 ($ MM)": st.column_config.NumberColumn(format="$ %,.2f"),
-                "Consolidado v3 1 ($ MM)": st.column_config.NumberColumn(format="$ %,.2f"),
-                "Cambio v3 vs v1 ($ MM)": st.column_config.NumberColumn(format="$ %,.2f"),
-                "Estudio Presidencia ($ MM)": st.column_config.NumberColumn(format="$ %,.2f"),
-                "Brecha v3 vs Presid. ($ MM)": st.column_config.NumberColumn(format="$ %,.2f"),
-            },
-        )
-        st.markdown(
-            """
-            <div class="cce-callout">
-                <b>Resumen de evaluación Consolidado v3 1 (depurado) vs. Estudio Presidencia ($77,66 B vs. $96,46 B; -19,5%):</b><br/>
-                • <b>Avances clave en v3 1:</b> incorpora 3 acuerdos TVEC (Tiquetes cuadra 100% con Presidencia en $59,73 MM / 140 OC; Papelería suma 3 OC de 2021) y corrige todos los grandes atípicos y errores de digitación (INVIAS, Fonseca, La Mesa, TransMiCable, PAE/alimentación, Antinarcóticos, RNEC Papelería + los 6 hallazgos finales: Puerto Nare, El Cerrito, San Martín, El Espino, Neira y Tránsito Tunja; -$4.037,53 MM netos frente a v1).<br/>
-                • <b>Brecha estructural frente a Presidencia (-$18,80 B):</b> SECOP II explica el 92 % por exclusión de OPS/prestación de servicios y 85 mega-contratos del Top 200 (ej. UNP escoltas $4,37 B, RNEC 2025 $3,34 B, FUTIC 2022 $1,07 B); en TVEC la diferencia bajó a solo -$556,84 MM (-3,7 %, por Grandes Superficies).
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    with col_a2:
-        secop_all = df_raw[df_raw["Canal"] == "SECOP"]
-        def _secop_v3(rub_full: str, anio_val: int) -> float:
-            return round(float(secop_all[(secop_all["Rubro"] == rub_full) & (secop_all["Anio"] == anio_val)]["Valor_MM"].sum()), 2)
-
-        casos_df = pd.DataFrame([
-            {"Caso": "Tecnología 2021<br>(sin Peajes INVIAS)", "Consolidado v1 ($ MM)": 8494.77, "Consolidado v3 1 ($ MM)": _secop_v3("5. Tecnología", 2021)},
-            {"Caso": "Tecnología 2022<br>(sin Fonseca ×1000)", "Consolidado v1 ($ MM)": 5046.72, "Consolidado v3 1 ($ MM)": _secop_v3("5. Tecnología", 2022)},
-            {"Caso": "Vigilancia 2022<br>(sin La Mesa ×1000)", "Consolidado v1 ($ MM)": 2971.81, "Consolidado v3 1 ($ MM)": _secop_v3("1. Vigilancia", 2022)},
-            {"Caso": "Tiquetes 2026<br>(sin TransMiCable)",    "Consolidado v1 ($ MM)": 674.53,  "Consolidado v3 1 ($ MM)": _secop_v3("3. Tiquetes", 2026)},
-        ])
-        max_caso = float(casos_df["Consolidado v1 ($ MM)"].max()) if not casos_df.empty else 1000.0
-        fig_casos = go.Figure()
-        fig_casos.add_trace(go.Bar(x=casos_df["Caso"], y=casos_df["Consolidado v1 ($ MM)"], name="Consolidado v1 (original)", marker_color="#CBD5E1", text=[fmt_mm(v, 0) for v in casos_df["Consolidado v1 ($ MM)"]], textposition="outside"))
-        fig_casos.add_trace(go.Bar(x=casos_df["Caso"], y=casos_df["Consolidado v3 1 ($ MM)"], name="Consolidado v3 1 (actual)", marker_color=CCE_NAVY, text=[fmt_mm(v, 0) for v in casos_df["Consolidado v3 1 ($ MM)"]], textposition="outside"))
-        fig_casos.update_layout(barmode="group", title="Corrección Oficial en v3 1 de los 4 Casos Críticos (SECOP $ MM)", yaxis=dict(range=[0, max_caso * 1.18]))
-        st.plotly_chart(style_plotly(fig_casos, height=340), width="stretch")
-
-    # Tabla de auditoría y alertas residuales en v3 1
-    if not df_audit.empty:
-        has_status = "Estado_en_v3" in df_audit.columns
-        n_res = int((df_audit["Estado_en_v3"] == "Aún presente en v3 1").sum()) if has_status else 0
-        val_res = float(df_audit.loc[df_audit["Estado_en_v3"] == "Aún presente en v3 1", "Valor_MM"].sum()) if has_status else 0.0
-        st.markdown(
-            f"#### 🧾 Auditoría de Atípicos en v3 1 — {fmt_int(n_res)} alertas residuales ({fmt_mm(val_res)}) · "
-            f"{fmt_int(len(df_audit) - n_res)} ya corregidos en v3 1"
-        )
-        fa0, fa1, fa2 = st.columns([1.2, 1.0, 1.5])
-        est_sel = fa0.multiselect(
-            "Estado en Consolidado v3 1:",
-            options=["Aún presente en v3 1", "Corregido / Removido en v3 1"],
-            default=["Aún presente en v3 1"] if has_status else [],
-        )
-        rub_aud_sel = fa1.multiselect("Filtrar por rubro:", sorted(df_audit["Rubro"].dropna().unique().tolist()))
-        txt_aud_sel = fa2.text_input("Buscar (Entidad / Motivo / Objeto):", placeholder="Ej: Puerto Nare, Cerrito, Pasaportes, Tumaco, INVIAS...")
-        aud_view = df_audit.copy()
-        if has_status and est_sel:
-            aud_view = aud_view[aud_view["Estado_en_v3"].isin(est_sel)]
-        if rub_aud_sel:
-            aud_view = aud_view[aud_view["Rubro"].isin(rub_aud_sel)]
-        if txt_aud_sel.strip():
-            q = txt_aud_sel.strip()
-            aud_view = aud_view[
-                aud_view["Entidad"].astype(str).str.contains(q, case=False, na=False)
-                | aud_view["Motivo_Exclusion"].astype(str).str.contains(q, case=False, na=False)
-                | aud_view["Objeto_Contractual"].astype(str).str.contains(q, case=False, na=False)
-            ]
-        cols_aud = (["Estado_en_v3"] if has_status else []) + ["ID_Contrato", "Rubro", "Plataforma", "Anio", "Entidad", "Valor_MM", "Motivo_Exclusion", "Objeto_Contractual", "Enlace"]
-        st.dataframe(
-            aud_view[cols_aud].sort_values("Valor_MM", ascending=False),
-            hide_index=True,
-            width="stretch",
-            height=360,
-            column_config={
-                "Estado_en_v3": st.column_config.TextColumn("Estado en v3 1", width="medium"),
-                "ID_Contrato": st.column_config.TextColumn("ID Contrato"),
-                "Anio": st.column_config.NumberColumn("Año", format="%d"),
-                "Valor_MM": st.column_config.NumberColumn("Valor ($ MM)", format="$ %,.2f"),
-                "Motivo_Exclusion": st.column_config.TextColumn("Motivo / Alerta", width="medium"),
-                "Objeto_Contractual": st.column_config.TextColumn("Objeto", width="large"),
-                "Enlace": st.column_config.LinkColumn("SECOP", display_text="Verificar 🔗"),
-            },
-        )
 
 # Footer institucional
 st.markdown(
