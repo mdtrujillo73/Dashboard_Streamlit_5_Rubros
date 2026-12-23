@@ -170,26 +170,42 @@ def story_card(num: str, title: str, headline: str, body: str, accent: str) -> s
 
 
 def style_plotly(fig: go.Figure, height: int = 380, legend_top: bool = True) -> go.Figure:
-    fig.update_layout(
+    has_title = bool(fig.layout.title and fig.layout.title.text)
+    if legend_top:
+        top_m = 86 if has_title else 46
+    else:
+        top_m = 52 if has_title else 20
+
+    layout_kwargs: dict = dict(
         height=height,
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
         font=dict(family="Segoe UI, sans-serif", size=12, color="#1E293B"),
-        margin=dict(l=16, r=18, t=42, b=16),
+        margin=dict(l=16, r=18, t=top_m, b=18),
         hoverlabel=dict(bgcolor="#FFFFFF", bordercolor="#CBD5E1", font_size=12, font_family="Segoe UI"),
     )
-    if legend_top:
-        fig.update_layout(
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=1.02,
-                xanchor="left",
-                x=0,
-                title_text="",
-                font=dict(size=11),
-            )
+    if has_title:
+        layout_kwargs["title"] = dict(
+            text=fig.layout.title.text,
+            x=0.01,
+            xanchor="left",
+            y=0.97,
+            yanchor="top",
+            yref="container",
+            font=dict(size=14, color=CCE_NAVY),
         )
+    if legend_top:
+        layout_kwargs["legend"] = dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.03,
+            xanchor="left",
+            x=0,
+            title_text="",
+            font=dict(size=11),
+            bgcolor="rgba(255,255,255,0)",
+        )
+    fig.update_layout(**layout_kwargs)
     fig.update_xaxes(showgrid=False, linecolor="#E2E8F0")
     fig.update_yaxes(gridcolor="#EEF2F6", zerolinecolor="#CBD5E1")
     return fig
@@ -392,10 +408,19 @@ st.markdown(
 # ==============================================================================
 # CARGA CACHEADA ULTRA-RÁPIDA (< 0.4 s)
 # ==============================================================================
-@st.cache_data(show_spinner="Cargando base Consolidado v3 1 (229.385 registros)...")
+EXCEL_LOCAL = Path(r"c:\Users\USUARIO\Downloads\BMC\Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx")
+
+@st.cache_data(show_spinner="Cargando base Consolidado v3 1 (229.378 registros)...")
 def load_data() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     if not PARQUET_MAIN.exists():
-        subprocess.run([sys.executable, str(APP_DIR / "preparar_datos.py")], check=True)
+        if EXCEL_LOCAL.exists():
+            subprocess.run([sys.executable, str(APP_DIR / "preparar_datos.py")], check=True)
+        else:
+            st.error(
+                f"No se encontró el archivo de datos `{PARQUET_MAIN.name}` en `data/`. "
+                "Asegúrate de incluir la carpeta `data/` en el repositorio de GitHub."
+            )
+            st.stop()
     df = pd.read_parquet(PARQUET_MAIN)
     is_tvec = df["Canal"] == "TVEC"
     df["SECOP_MM"] = np.where(~is_tvec, df["Valor_MM"], 0.0)
@@ -511,11 +536,14 @@ with st.sidebar:
     st.divider()
     with st.expander("⚙️ Administración de datos", expanded=False):
         st.caption("Fuente: `Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx`")
-        if st.button("🔄 Regenerar caché desde Excel", width="stretch"):
-            with st.spinner("Actualizando caché Parquet desde Consolidado v3 1..."):
-                subprocess.run([sys.executable, str(APP_DIR / "preparar_datos.py")], check=True)
-                st.cache_data.clear()
-            st.rerun()
+        if EXCEL_LOCAL.exists():
+            if st.button("🔄 Regenerar caché desde Excel", width="stretch"):
+                with st.spinner("Actualizando caché Parquet desde Consolidado v3 1..."):
+                    subprocess.run([sys.executable, str(APP_DIR / "preparar_datos.py")], check=True)
+                    st.cache_data.clear()
+                st.rerun()
+        else:
+            st.caption("☁️ Modo nube activo · Caché Parquet precargada.")
 
 # Aplicar filtros vectorizados (ultra-rápido sobre columnas category!)
 mask = pd.Series(True, index=df_raw.index)
@@ -693,9 +721,9 @@ with tab0:
             """
             <div class="cce-callout">
                 <b>Fuente oficial activa:</b> <code>Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx</code>
-                (<b>229.385</b> registros/órdenes por <b>$77.799,11 MM</b>; 22 instrumentos TVEC válidos incluyendo
-                Papelería 2021 y Tiquetes 2021–2023, con corrección de los grandes atípicos: peajes INVIAS, Fonseca ×1.000,
-                La Mesa ×1.000 y TransMiCable). Consulta la pestaña <b>5. Comparativo y Auditoría</b> para el cruce vs. Estudio Presidencia y alertas residuales.
+                (<b>229.378</b> registros/órdenes por <b>$77.659,47 MM</b>; 22 instrumentos TVEC válidos incluyendo
+                Papelería 2021 y Tiquetes 2021–2023, con depuración completa de atípicos: peajes INVIAS, Fonseca ×1.000,
+                La Mesa ×1.000, TransMiCable, Puerto Nare, El Cerrito, San Martín, El Espino, Neira y Tránsito Tunja). Consulta la pestaña <b>5. Comparativo y Auditoría</b> para el cruce vs. Estudio Presidencia.
             </div>
             """,
             unsafe_allow_html=True,
@@ -719,7 +747,9 @@ with tab1:
         .reset_index()
     )
     base_33 = pd.DataFrame({"Departamento": ALL_33_DANE})
-    dep_map = base_33.merge(dep_agg, on="Departamento", how="left").fillna(0)
+    dep_map = base_33.merge(dep_agg, on="Departamento", how="left")
+    for _nc in ["Valor_MM", "SECOP_MM", "TVEC_MM", "Registros", "Entidades"]:
+        dep_map[_nc] = dep_map[_nc].fillna(0)
     dep_map["Registros"] = dep_map["Registros"].astype(int)
     dep_map["Entidades"] = dep_map["Entidades"].astype(int)
     dep_map["Pct_Nac"] = np.where(tot_val_mm > 0, dep_map["Valor_MM"] / tot_val_mm * 100, 0.0)
@@ -770,7 +800,7 @@ with tab1:
         )
         fig_map.update_geos(fitbounds="locations", visible=False, bgcolor="#FFFFFF")
         fig_map.update_layout(
-            height=465,
+            height=505,
             margin=dict(l=0, r=0, t=8, b=0),
             paper_bgcolor="#FFFFFF",
             showlegend=False,
@@ -816,19 +846,27 @@ with tab1:
         ))
         fig_yr.add_trace(go.Scatter(
             x=yr_agg["Anio"], y=yr_agg["Pct_TVEC"], name="% Adopción TVEC", yaxis="y2",
-            mode="lines+markers+text", line=dict(color=CCE_BURGUNDY, width=2.5),
-            marker=dict(size=7), text=[f"{p:.1f}%" for p in yr_agg["Pct_TVEC"]],
-            textposition="top center", textfont=dict(size=10, color=CCE_BURGUNDY),
+            mode="lines+markers", line=dict(color=CCE_BURGUNDY, width=2.6),
+            marker=dict(size=8, color=CCE_BURGUNDY, line=dict(color="#FFFFFF", width=1.5)),
             hovertemplate="<b>%{x}</b><br>% TVEC: %{y:.1f}%<extra></extra>",
         ))
+        for _, r_yr in yr_agg.iterrows():
+            fig_yr.add_annotation(
+                x=r_yr["Anio"], y=r_yr["Pct_TVEC"], yref="y2",
+                text=f"<b>{r_yr['Pct_TVEC']:.1f}%</b>",
+                showarrow=False, yshift=14,
+                font=dict(size=10, color=CCE_BURGUNDY),
+                bgcolor="rgba(255,255,255,0.92)",
+                bordercolor=CCE_BURGUNDY, borderwidth=1, borderpad=2,
+            )
         fig_yr.update_layout(
             barmode="stack",
             title="Evolución Anual ($ MM) y Crecimiento de % TVEC (2021–2026)",
             xaxis=dict(dtick=1),
             yaxis=dict(title="Valor ($ MM)"),
-            yaxis2=dict(title="% TVEC", overlaying="y", side="right", range=[0, max(35, float(yr_agg["Pct_TVEC"].max()) * 1.45)], showgrid=False, ticksuffix="%"),
+            yaxis2=dict(title="% TVEC", overlaying="y", side="right", range=[0, max(35, float(yr_agg["Pct_TVEC"].max()) * 1.48)], showgrid=False, ticksuffix="%"),
         )
-        st.plotly_chart(style_plotly(fig_yr, height=275), width="stretch")
+        st.plotly_chart(style_plotly(fig_yr, height=315), width="stretch")
 
         # Estacionalidad mensual interanual
         mes_agg = (
@@ -849,7 +887,7 @@ with tab1:
             labels={"Mes_Corto": "", "Valor_MM": "Valor ($ MM)", "Anio": "Año"},
         )
         fig_mes.update_traces(line=dict(width=2.2), hovertemplate="<b>%{x}</b><br>$%{y:,.2f} MM<extra></extra>")
-        st.plotly_chart(style_plotly(fig_mes, height=275), width="stretch")
+        st.plotly_chart(style_plotly(fig_mes, height=315), width="stretch")
 
     # Fila inferior: Top 15 Departamentos
     st.markdown("#### 📍 Top 15 Departamentos por Cuantía Contratada ($ MM)")
@@ -1061,7 +1099,7 @@ with tab3:
         )
         fig_br.update_traces(textposition="inside", hovertemplate="<b>%{y} — %{fullData.name}</b><br>Participación: %{x:.1f}%<br>Valor: $%{customdata[0]:,.2f} MM<extra></extra>")
         fig_br.update_xaxes(range=[0, 100], ticksuffix="%")
-        st.plotly_chart(style_plotly(fig_br, height=235), width="stretch")
+        st.plotly_chart(style_plotly(fig_br, height=275), width="stretch")
 
         # Evolución anual TVEC Aseo vs Tecnología
         if not df_tvec.empty:
@@ -1073,7 +1111,7 @@ with tab3:
                 labels={"Anio": "", "Valor_MM": "Valor TVEC ($ MM)", "Rubro_Corto": ""},
             )
             fig_tvyr.update_xaxes(dtick=1)
-            st.plotly_chart(style_plotly(fig_tvyr, height=235), width="stretch")
+            st.plotly_chart(style_plotly(fig_tvyr, height=275), width="stretch")
 
     # Tamaño empresarial proveedor TVEC
     if not df_tvec.empty:
@@ -1120,11 +1158,11 @@ with tab4:
 
     df_busq = df
     if q_ent.strip():
-        df_busq = df_busq[df_busq["Entidad"].str.contains(q_ent.strip().upper(), na=False, regex=False)]
+        df_busq = df_busq[df_busq["Entidad"].astype(str).str.contains(q_ent.strip().upper(), na=False, regex=False)]
     if q_prov.strip():
-        df_busq = df_busq[df_busq["Proveedor"].str.contains(q_prov.strip().upper(), na=False, regex=False)]
+        df_busq = df_busq[df_busq["Proveedor"].astype(str).str.contains(q_prov.strip().upper(), na=False, regex=False)]
     if q_obj.strip():
-        df_busq = df_busq[df_busq["Objeto"].str.contains(q_obj.strip(), case=False, na=False, regex=False)]
+        df_busq = df_busq[df_busq["Objeto"].astype(str).str.contains(q_obj.strip(), case=False, na=False, regex=False)]
 
     b1, b2, b3, b4 = st.columns(4)
     b1.markdown(kpi_card("Contratos Encontrados", fmt_int(len(df_busq)), "Coincidencias de búsqueda", CCE_NAVY), unsafe_allow_html=True)
@@ -1147,7 +1185,7 @@ with tab4:
                 .head(15)
                 .sort_values("Valor_MM", ascending=True)
             )
-            top_e["Label"] = top_e["Entidad"].str.slice(0, 44)
+            top_e["Label"] = top_e["Entidad"].astype(str).str.slice(0, 44)
             fig_e = px.bar(
                 top_e, y="Label", x="Valor_MM", orientation="h", color_discrete_sequence=[CCE_NAVY],
                 text=[fmt_mm(v, 0) for v in top_e["Valor_MM"]], custom_data=["Entidad", "Contratos"],
@@ -1166,7 +1204,7 @@ with tab4:
                 .head(15)
                 .sort_values("Valor_MM", ascending=True)
             )
-            top_p["Label"] = top_p["Proveedor"].str.slice(0, 44)
+            top_p["Label"] = top_p["Proveedor"].astype(str).str.slice(0, 44)
             fig_p = px.bar(
                 top_p, y="Label", x="Valor_MM", orientation="h", color_discrete_sequence=[CCE_BURGUNDY],
                 text=[fmt_mm(v, 0) for v in top_p["Valor_MM"]], custom_data=["Proveedor", "Contratos"],
@@ -1276,9 +1314,9 @@ with tab5:
         st.markdown(
             """
             <div class="cce-callout">
-                <b>Resumen de evaluación Consolidado v3 1 vs. Estudio Presidencia ($77,80 B vs. $96,46 B; -19,3%):</b><br/>
-                • <b>Avances clave en v3 1:</b> incorpora 3 acuerdos TVEC (Tiquetes cuadra 100% con Presidencia en $59,73 MM / 140 OC; Papelería suma 3 OC de 2021) y corrige los 4 atípicos críticos + PAE Santander + GME Antinarcóticos (-$3.897,89 MM netos frente a v1).<br/>
-                • <b>Brecha estructural frente a Presidencia (-$18,66 B):</b> SECOP II explica el 92 % (-$17,22 B) por exclusión de OPS/prestación de servicios y 85 mega-contratos del Top 200 (ej. UNP escoltas $4,37 B, RNEC 2025 $3,34 B, FUTIC 2022 $1,07 B); en TVEC la diferencia bajó a solo -$556,84 MM (-3,7 %, por Grandes Superficies).
+                <b>Resumen de evaluación Consolidado v3 1 (depurado) vs. Estudio Presidencia ($77,66 B vs. $96,46 B; -19,5%):</b><br/>
+                • <b>Avances clave en v3 1:</b> incorpora 3 acuerdos TVEC (Tiquetes cuadra 100% con Presidencia en $59,73 MM / 140 OC; Papelería suma 3 OC de 2021) y corrige todos los grandes atípicos y errores de digitación (INVIAS, Fonseca, La Mesa, TransMiCable, PAE/alimentación, Antinarcóticos, RNEC Papelería + los 6 hallazgos finales: Puerto Nare, El Cerrito, San Martín, El Espino, Neira y Tránsito Tunja; -$4.037,53 MM netos frente a v1).<br/>
+                • <b>Brecha estructural frente a Presidencia (-$18,80 B):</b> SECOP II explica el 92 % por exclusión de OPS/prestación de servicios y 85 mega-contratos del Top 200 (ej. UNP escoltas $4,37 B, RNEC 2025 $3,34 B, FUTIC 2022 $1,07 B); en TVEC la diferencia bajó a solo -$556,84 MM (-3,7 %, por Grandes Superficies).
             </div>
             """,
             unsafe_allow_html=True,

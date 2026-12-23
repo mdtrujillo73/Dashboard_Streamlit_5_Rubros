@@ -442,13 +442,14 @@ def build_all() -> None:
     cat_cols = [
         "Canal", "Plataforma", "Rubro", "Rubro_Corto", "Departamento",
         "Orden_Entidad", "Modalidad", "Tipo_Contrato", "Estado",
-        "Instrumento_TVEC", "Tamano_Proveedor_TVEC", "Criterio", "Mes_Corto",
+        "Clase_UNSPSC", "Instrumento_TVEC", "Tamano_Proveedor_TVEC",
+        "Entidad", "Proveedor", "NIT_Proveedor", "Criterio", "Mes_Corto",
     ]
     for col in cat_cols:
         df_all[col] = df_all[col].astype("category")
 
     out_pq = DATA_DIR / "contratacion_5_rubros_v3.parquet"
-    df_all.to_parquet(out_pq, index=False, compression="snappy")
+    df_all.to_parquet(out_pq, index=False, compression="zstd")
     print(f"[3/4] Parquet v3 guardado: {out_pq.name} ({out_pq.stat().st_size/1e6:.2f} MB) | Total={len(df_all):,} | ${df_all['Valor_MM'].sum():,.2f} MM", flush=True)
 
     # Generar tabla de alertas residuales (contratos de nuestra auditoría previa que aún siguen en v3 1)
