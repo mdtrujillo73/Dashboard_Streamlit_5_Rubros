@@ -71,11 +71,11 @@ PALETTE_ANIO = {
 
 MAP_RANGES = [
     ("Sin datos / N.D.", "#E2E8F0", 0),
-    ("Menos de $150 MM", "#CFE4FA", 1),
-    ("$150 a menos de $500 MM", "#8FC0EE", 2),
-    ("$500 a menos de $1.000 MM", "#468AD4", 3),
-    ("$1.000 a menos de $3.000 MM", "#1C5AA6", 4),
-    ("$3.000 MM o más", "#0A2F66", 5),
+    ("Menos de COP $150 MM", "#CFE4FA", 1),
+    ("COP $150 a menos de $500 MM", "#8FC0EE", 2),
+    ("COP $500 a menos de $1.000 MM", "#468AD4", 3),
+    ("COP $1.000 a menos de $3.000 MM", "#1C5AA6", 4),
+    ("COP $3.000 MM o más", "#0A2F66", 5),
 ]
 MAP_COLOR_DICT = {lbl: col for lbl, col, _ in MAP_RANGES}
 ALL_33_DANE = [
@@ -99,19 +99,19 @@ MESES_ORDEN = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "O
 
 
 # ==============================================================================
-# UTILIDADES DE FORMATO COLOMBIANO
+# UTILIDADES DE FORMATO COLOMBIANO (COP)
 # ==============================================================================
 def fmt_mm(val: float, dec: int = 2) -> str:
     if pd.isna(val):
-        return "$0,00 MM"
+        return "COP $0,00 MM"
     s = f"{val:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"${s} MM"
+    return f"COP ${s} MM"
 
 
 def fmt_b(val_mm: float) -> str:
     b = val_mm / 1000.0
     s = f"{b:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"${s} B"
+    return f"COP ${s} B"
 
 
 def fmt_int(val: float | int) -> str:
@@ -129,14 +129,14 @@ def classify_map_range(val_mm: float) -> tuple[str, int]:
     if pd.isna(val_mm) or val_mm <= 0:
         return "Sin datos / N.D.", 0
     if val_mm < 150:
-        return "Menos de $150 MM", 1
+        return "Menos de COP $150 MM", 1
     if val_mm < 500:
-        return "$150 a menos de $500 MM", 2
+        return "COP $150 a menos de $500 MM", 2
     if val_mm < 1000:
-        return "$500 a menos de $1.000 MM", 3
+        return "COP $500 a menos de $1.000 MM", 3
     if val_mm < 3000:
-        return "$1.000 a menos de $3.000 MM", 4
-    return "$3.000 MM o más", 5
+        return "COP $1.000 a menos de $3.000 MM", 4
+    return "COP $3.000 MM o más", 5
 
 
 def get_logo_b64() -> str:
@@ -179,6 +179,7 @@ def style_plotly(fig: go.Figure, height: int = 380, legend_top: bool = True) -> 
         height=height,
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
+        separators=",.",  # Formato colombiano: coma decimal y punto de miles
         font=dict(family="Segoe UI, sans-serif", size=12, color="#1E293B"),
         margin=dict(l=16, r=18, t=top_m, b=18),
         hoverlabel=dict(bgcolor="#FFFFFF", bordercolor="#CBD5E1", font_size=12, font_family="Segoe UI"),
@@ -298,7 +299,7 @@ st.markdown(
         letter-spacing: 0.02em;
     }
     .cce-kpi-val {
-        font-size: 1.42rem;
+        font-size: 1.30rem;
         font-weight: 700;
         margin: 4px 0 2px 0;
         line-height: 1.15;
@@ -420,6 +421,7 @@ st.markdown(
 # ==============================================================================
 EXCEL_LOCAL = Path(r"c:\Users\USUARIO\Downloads\BMC\Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx")
 
+
 @st.cache_data(show_spinner="Cargando base Consolidado v3 1 (229.378 registros)...")
 def load_data() -> tuple[pd.DataFrame, dict]:
     if not PARQUET_MAIN.exists():
@@ -494,7 +496,7 @@ st.markdown(
             <div class="cce-banner-sub">Vigilancia · Papelería · Tiquetes · Aseo y Cafetería · Tecnología  |  SECOP I, SECOP II y Tienda Virtual (TVEC)</div>
         </div>
     </div>
-    <div class="cce-banner-pill">📅 Corte: {fecha_corte_str} · Consolidado v3 1 · Unidad: $ MM</div>
+    <div class="cce-banner-pill">📅 Corte: {fecha_corte_str} · Consolidado v3 1 · Unidad: MM COP</div>
 </div>
 <div class="cce-gold-bar"></div>
 """,
@@ -646,7 +648,7 @@ with tab0:
         st.markdown(
             story_card(
                 "01", "La Fotografía del Gasto Esencial",
-                f"{fmt_b(tot_val_mm)} movilizados en 5 categorías críticas para operar el Estado",
+                f"{fmt_b(tot_val_mm)} movilizados en 5 categorías para operar el Estado",
                 f"Entre 2021 y 2026 (corte {fecha_corte_str}), <b>{fmt_int(n_ent)}</b> entidades compradoras contrataron con <b>{fmt_int(n_prov)}</b> proveedores únicos en Tecnología, Vigilancia, Aseo y cafetería, Tiquetes y Papelería. Solo <b>Tecnología ({fmt_b(ti_tot)})</b> y <b>Vigilancia ({fmt_b(vig_tot)})</b> concentran el <b>{fmt_pct(pct_top2)}</b> del gasto total.",
                 CCE_NAVY,
             ),
@@ -700,14 +702,14 @@ with tab0:
         fig_r0.add_trace(go.Bar(
             y=rub_sum["Rubro"], x=rub_sum["SECOP_MM"], name="SECOP (I + II)", orientation="h",
             marker_color=CCE_NAVY, text=[fmt_mm(v, 0) if v > 800 else "" for v in rub_sum["SECOP_MM"]],
-            textposition="inside", hovertemplate="<b>%{y}</b><br>SECOP: $%{x:,.2f} MM<extra></extra>",
+            textposition="inside", hovertemplate="<b>%{y}</b><br>SECOP: COP $%{x:,.2f} MM<extra></extra>",
         ))
         fig_r0.add_trace(go.Bar(
             y=rub_sum["Rubro"], x=rub_sum["TVEC_MM"], name="TVEC (Tienda Virtual)", orientation="h",
             marker_color=CCE_OCHRE, text=[fmt_mm(v, 0) if v > 800 else "" for v in rub_sum["TVEC_MM"]],
-            textposition="inside", hovertemplate="<b>%{y}</b><br>TVEC: $%{x:,.2f} MM<extra></extra>",
+            textposition="inside", hovertemplate="<b>%{y}</b><br>TVEC: COP $%{x:,.2f} MM<extra></extra>",
         ))
-        fig_r0.update_layout(barmode="stack", title="Gasto Consolidado por Rubro ($ MM) — SECOP vs. TVEC", xaxis_title="Miles de Millones COP ($ MM)")
+        fig_r0.update_layout(barmode="stack", title="Gasto Consolidado por Rubro (MM COP) — SECOP vs. TVEC", xaxis_title="Miles de Millones COP ($ MM)")
         st.plotly_chart(style_plotly(fig_r0, height=340), width="stretch")
 
         tbl_disp = rub_sum.sort_values("Total_MM", ascending=False).copy()
@@ -717,9 +719,9 @@ with tab0:
             width="stretch",
             column_config={
                 "Rubro": st.column_config.TextColumn("Rubro", width="medium"),
-                "SECOP_MM": st.column_config.NumberColumn("SECOP ($ MM)", format="$ %,.2f"),
-                "TVEC_MM": st.column_config.NumberColumn("TVEC ($ MM)", format="$ %,.2f"),
-                "Total_MM": st.column_config.NumberColumn("Total ($ MM)", format="$ %,.2f"),
+                "SECOP_MM": st.column_config.NumberColumn("SECOP (MM COP)", format="COP $ %,.2f"),
+                "TVEC_MM": st.column_config.NumberColumn("TVEC (MM COP)", format="COP $ %,.2f"),
+                "Total_MM": st.column_config.NumberColumn("Total (MM COP)", format="COP $ %,.2f"),
                 "% Total": st.column_config.ProgressColumn("% Total", min_value=0, max_value=100, format="%.1f%%"),
                 "% TVEC": st.column_config.ProgressColumn("% TVEC", min_value=0, max_value=100, format="%.1f%%"),
                 "Registros": st.column_config.NumberColumn("Registros", format="%,d"),
@@ -729,9 +731,9 @@ with tab0:
             """
             <div class="cce-callout">
                 <b>Fuente oficial:</b> <code>Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx</code>
-                (<b>229.378</b> registros/órdenes por <b>$77.659,47 MM</b>; 22 instrumentos TVEC válidos de Aseo,
+                (<b>229.378</b> registros/órdenes por <b>COP $77.659,47 MM</b>; 22 instrumentos TVEC válidos de Aseo,
                 Tecnología, Papelería y Tiquetes, excluyendo órdenes canceladas e instrumentos fuera de rubro).
-                Unidad monetaria unificada en Miles de Millones COP ($ MM).
+                Unidad monetaria unificada en Miles de Millones COP (MM COP).
             </div>
             """,
             unsafe_allow_html=True,
@@ -771,7 +773,7 @@ with tab1:
     col_map, col_time = st.columns([1.08, 1.0], gap="medium")
 
     with col_map:
-        st.markdown("#### 🗺️ Distribución Territorial del Gasto ($ MM) — 33 Departamentos DANE")
+        st.markdown("#### 🗺️ Distribución Territorial del Gasto (MM COP) — 33 Departamentos DANE")
         sel_ranges = st.multiselect(
             "Filtrar departamentos por rango de gasto (escala azul sin solapamiento):",
             options=[r[0] for r in MAP_RANGES],
@@ -846,11 +848,11 @@ with tab1:
         fig_yr = go.Figure()
         fig_yr.add_trace(go.Bar(
             x=yr_agg["Anio"], y=yr_agg["SECOP"], name="SECOP (I + II)", marker_color=CCE_NAVY,
-            hovertemplate="<b>%{x}</b><br>SECOP: $%{y:,.2f} MM<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>SECOP: COP $%{y:,.2f} MM<extra></extra>",
         ))
         fig_yr.add_trace(go.Bar(
             x=yr_agg["Anio"], y=yr_agg["TVEC"], name="TVEC (Tienda Virtual)", marker_color=CCE_OCHRE,
-            hovertemplate="<b>%{x}</b><br>TVEC: $%{y:,.2f} MM<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>TVEC: COP $%{y:,.2f} MM<extra></extra>",
         ))
         fig_yr.add_trace(go.Scatter(
             x=yr_agg["Anio"], y=yr_agg["Pct_TVEC"], name="% Adopción TVEC", yaxis="y2",
@@ -869,9 +871,9 @@ with tab1:
             )
         fig_yr.update_layout(
             barmode="stack",
-            title="Evolución Anual ($ MM) y Crecimiento de % TVEC (2021–2026)",
+            title="Evolución Anual (MM COP) y Crecimiento de % TVEC (2021–2026)",
             xaxis=dict(dtick=1),
-            yaxis=dict(title="Valor ($ MM)"),
+            yaxis=dict(title="Valor (MM COP)"),
             yaxis2=dict(title="% TVEC", overlaying="y", side="right", range=[0, max(35, float(yr_agg["Pct_TVEC"].max()) * 1.48)], showgrid=False, ticksuffix="%"),
         )
         st.plotly_chart(style_plotly(fig_yr, height=315), width="stretch")
@@ -891,19 +893,25 @@ with tab1:
             markers=True,
             category_orders={"Mes_Corto": MESES_ORDEN},
             color_discrete_map=PALETTE_ANIO,
-            title="Estacionalidad Mensual del Gasto ($ MM) — Comparativo 2021–2026",
-            labels={"Mes_Corto": "", "Valor_MM": "Valor ($ MM)", "Anio": "Año"},
+            title="Estacionalidad Mensual del Gasto (MM COP) — Comparativo 2021–2026",
+            labels={"Mes_Corto": "", "Valor_MM": "Valor (MM COP)", "Anio": "Año"},
         )
-        fig_mes.update_traces(line=dict(width=2.2), hovertemplate="<b>%{x}</b><br>$%{y:,.2f} MM<extra></extra>")
+        fig_mes.update_traces(line=dict(width=2.2), hovertemplate="<b>%{x}</b><br>COP $%{y:,.2f} MM<extra></extra>")
         st.plotly_chart(style_plotly(fig_mes, height=315), width="stretch")
 
     # Fila inferior: Top 15 Departamentos
-    st.markdown("#### 📍 Top 15 Departamentos por Cuantía Contratada ($ MM)")
+    st.markdown("#### 📍 Top 15 Departamentos por Cuantía Contratada (MM COP)")
     top_dep = dep_map.sort_values("Valor_MM", ascending=False).head(15).sort_values("Valor_MM", ascending=True)
     fig_tdep = go.Figure()
-    fig_tdep.add_trace(go.Bar(y=top_dep["Departamento"], x=top_dep["SECOP_MM"], name="SECOP", orientation="h", marker_color=CCE_NAVY))
-    fig_tdep.add_trace(go.Bar(y=top_dep["Departamento"], x=top_dep["TVEC_MM"], name="TVEC", orientation="h", marker_color=CCE_OCHRE))
-    fig_tdep.update_layout(barmode="stack", xaxis_title="Miles de Millones COP ($ MM)")
+    fig_tdep.add_trace(go.Bar(
+        y=top_dep["Departamento"], x=top_dep["SECOP_MM"], name="SECOP", orientation="h", marker_color=CCE_NAVY,
+        hovertemplate="<b>%{y}</b><br>SECOP: COP $%{x:,.2f} MM<extra></extra>",
+    ))
+    fig_tdep.add_trace(go.Bar(
+        y=top_dep["Departamento"], x=top_dep["TVEC_MM"], name="TVEC", orientation="h", marker_color=CCE_OCHRE,
+        hovertemplate="<b>%{y}</b><br>TVEC: COP $%{x:,.2f} MM<extra></extra>",
+    ))
+    fig_tdep.update_layout(barmode="stack", xaxis_title="Miles de Millones COP (MM COP)")
     st.plotly_chart(style_plotly(fig_tdep, height=370), width="stretch")
 
 
@@ -923,7 +931,7 @@ with tab2:
     # Matriz Rubro x Vigencia interactiva
     c_ctrl1, c_ctrl2 = st.columns([1, 1])
     with c_ctrl1:
-        mat_metric = st.radio("Métrica de la matriz Rubro × Vigencia:", ["Valor ($ MM)", "N° Registros / Órdenes"], horizontal=True)
+        mat_metric = st.radio("Métrica de la matriz Rubro × Vigencia:", ["Valor (MM COP)", "N° Registros / Órdenes"], horizontal=True)
     with c_ctrl2:
         mat_canal = st.radio("Desglose de canal en la matriz:", ["Consolidado (SECOP + TVEC)", "Solo SECOP", "Solo SECOP I", "Solo SECOP II", "Solo TVEC"], horizontal=True)
 
@@ -937,12 +945,12 @@ with tab2:
     elif mat_canal == "Solo TVEC":
         df_mat = df[df["Canal"] == "TVEC"]
 
-    if mat_metric == "Valor ($ MM)":
+    if mat_metric == "Valor (MM COP)":
         piv = df_mat.pivot_table(index="Rubro", columns="Anio", values="Valor_MM", aggfunc="sum", fill_value=0.0, observed=False)
         piv.columns = [str(c) for c in piv.columns]
         piv["Total 2021–2026"] = piv.sum(axis=1)
         piv.loc["TOTAL GENERAL"] = piv.sum(axis=0)
-        st.dataframe(cce_blue_heatmap(piv, "${:,.2f}"), width="stretch")
+        st.dataframe(cce_blue_heatmap(piv, "COP ${:,.2f}"), width="stretch")
     else:
         piv = df_mat.pivot_table(index="Rubro", columns="Anio", values="ID_Registro", aggfunc="count", fill_value=0, observed=False)
         piv.columns = [str(c) for c in piv.columns]
@@ -962,9 +970,10 @@ with tab2:
             pl_yr, x="Anio", y="Valor_MM", color="Plataforma", barmode="stack",
             color_discrete_map=PALETTE_PLAT,
             category_orders={"Plataforma": ["SECOP I", "SECOP II", "TVEC"]},
-            title="Transición Digital: SECOP I vs. SECOP II vs. TVEC ($ MM)",
-            labels={"Anio": "Vigencia", "Valor_MM": "Valor ($ MM)", "Plataforma": ""},
+            title="Transición Digital: SECOP I vs. SECOP II vs. TVEC (MM COP)",
+            labels={"Anio": "Vigencia", "Valor_MM": "Valor (MM COP)", "Plataforma": ""},
         )
+        fig_pl.update_traces(hovertemplate="<b>%{x}</b><br>COP $%{y:,.2f} MM<extra></extra>")
         fig_pl.update_xaxes(dtick=1)
         st.plotly_chart(style_plotly(fig_pl, height=340), width="stretch")
 
@@ -973,9 +982,9 @@ with tab2:
         dyn = df.groupby("Anio", observed=True).agg(Valor_MM=("Valor_MM", "sum"), Registros=("ID_Registro", "count")).reset_index()
         fig_dyn = go.Figure()
         fig_dyn.add_trace(go.Bar(
-            x=dyn["Anio"], y=dyn["Valor_MM"], name="Valor ($ MM)", marker_color=CCE_NAVY,
+            x=dyn["Anio"], y=dyn["Valor_MM"], name="Valor (MM COP)", marker_color=CCE_NAVY,
             text=[fmt_mm(v, 0) for v in dyn["Valor_MM"]], textposition="outside",
-            hovertemplate="<b>%{x}</b><br>Valor: $%{y:,.2f} MM<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>Valor: COP $%{y:,.2f} MM<extra></extra>",
         ))
         fig_dyn.add_trace(go.Scatter(
             x=dyn["Anio"], y=dyn["Registros"], name="N° Registros / Órdenes", yaxis="y2",
@@ -984,9 +993,9 @@ with tab2:
             hovertemplate="<b>%{x}</b><br>Registros: %{y:,}<extra></extra>",
         ))
         fig_dyn.update_layout(
-            title="Dinámica Anual: Cuantía ($ MM) vs. Volumen de Contratos",
+            title="Dinámica Anual: Cuantía (MM COP) vs. Volumen de Contratos",
             xaxis=dict(dtick=1),
-            yaxis=dict(title="Valor ($ MM)", range=[0, float(dyn["Valor_MM"].max()) * 1.22]),
+            yaxis=dict(title="Valor (MM COP)", range=[0, float(dyn["Valor_MM"].max()) * 1.22]),
             yaxis2=dict(title="Registros / Órdenes", overlaying="y", side="right", showgrid=False, range=[0, float(dyn["Registros"].max()) * 1.25]),
         )
         st.plotly_chart(style_plotly(fig_dyn, height=340), width="stretch")
@@ -1006,10 +1015,10 @@ with tab2:
             color_discrete_sequence=[CCE_NAVY],
             text=[fmt_mm(v, 0) for v in mod_agg["Valor_MM"]],
             custom_data=["Registros"],
-            title="Distribución por Modalidad de Contratación ($ MM)",
-            labels={"Modalidad": "", "Valor_MM": "Valor ($ MM)"},
+            title="Distribución por Modalidad de Contratación (MM COP)",
+            labels={"Modalidad": "", "Valor_MM": "Valor (MM COP)"},
         )
-        fig_mod.update_traces(textposition="outside", hovertemplate="<b>%{y}</b><br>Valor: $%{x:,.2f} MM<br>Contratos: %{customdata[0]:,}<extra></extra>")
+        fig_mod.update_traces(textposition="outside", hovertemplate="<b>%{y}</b><br>Valor: COP $%{x:,.2f} MM<br>Contratos: %{customdata[0]:,}<extra></extra>")
         fig_mod.update_xaxes(range=[0, float(mod_agg["Valor_MM"].max()) * 1.22])
         st.plotly_chart(style_plotly(fig_mod, height=380, legend_top=False), width="stretch")
 
@@ -1028,10 +1037,10 @@ with tab2:
             color_discrete_sequence=[CCE_STEEL],
             text=[fmt_mm(v, 0) for v in uns_agg["Valor_MM"]],
             custom_data=["Clase_UNSPSC", "Registros"],
-            title="Top 12 Clases UNSPSC en SECOP ($ MM)",
-            labels={"Label": "", "Valor_MM": "Valor SECOP ($ MM)"},
+            title="Top 12 Clases UNSPSC en SECOP (MM COP)",
+            labels={"Label": "", "Valor_MM": "Valor SECOP (MM COP)"},
         )
-        fig_uns.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>Valor: $%{x:,.2f} MM<br>Contratos: %{customdata[1]:,}<extra></extra>")
+        fig_uns.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>Valor: COP $%{x:,.2f} MM<br>Contratos: %{customdata[1]:,}<extra></extra>")
         fig_uns.update_xaxes(range=[0, float(uns_agg["Valor_MM"].max()) * 1.22] if not uns_agg.empty else None)
         st.plotly_chart(style_plotly(fig_uns, height=380, legend_top=False), width="stretch")
 
@@ -1078,10 +1087,10 @@ with tab3:
                 color_discrete_map=PALETTE_RUBRO,
                 text=[fmt_mm(v, 0) if v >= 50 else "" for v in inst_agg["Valor_MM"]],
                 custom_data=["Instrumento_TVEC", "Ordenes"],
-                title="Ranking de Instrumentos de Agregación de Demanda TVEC ($ MM)",
-                labels={"Label": "", "Valor_MM": "Valor TVEC ($ MM)", "Rubro_Corto": ""},
+                title="Ranking de Instrumentos de Agregación de Demanda TVEC (MM COP)",
+                labels={"Label": "", "Valor_MM": "Valor TVEC (MM COP)", "Rubro_Corto": ""},
             )
-            fig_inst.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>Valor: $%{x:,.2f} MM<br>Órdenes: %{customdata[1]:,}<extra></extra>")
+            fig_inst.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>Valor: COP $%{x:,.2f} MM<br>Órdenes: %{customdata[1]:,}<extra></extra>")
             fig_inst.update_xaxes(range=[0, float(inst_agg["Valor_MM"].max()) * 1.22])
             st.plotly_chart(style_plotly(fig_inst, height=480), width="stretch")
         else:
@@ -1105,7 +1114,7 @@ with tab3:
             title="Brecha de Agregación: % SECOP vs. % TVEC por Rubro",
             labels={"Rubro": "", "Pct": "% del gasto del rubro", "Canal": ""},
         )
-        fig_br.update_traces(textposition="inside", hovertemplate="<b>%{y} — %{fullData.name}</b><br>Participación: %{x:.1f}%<br>Valor: $%{customdata[0]:,.2f} MM<extra></extra>")
+        fig_br.update_traces(textposition="inside", hovertemplate="<b>%{y} — %{fullData.name}</b><br>Participación: %{x:.1f}%<br>Valor: COP $%{customdata[0]:,.2f} MM<extra></extra>")
         fig_br.update_xaxes(range=[0, 100], ticksuffix="%")
         st.plotly_chart(style_plotly(fig_br, height=275), width="stretch")
 
@@ -1115,9 +1124,10 @@ with tab3:
             fig_tvyr = px.bar(
                 tv_yr, x="Anio", y="Valor_MM", color="Rubro_Corto", barmode="group",
                 color_discrete_map=PALETTE_RUBRO,
-                title="Evolución Anual TVEC por Rubro ($ MM)",
-                labels={"Anio": "", "Valor_MM": "Valor TVEC ($ MM)", "Rubro_Corto": ""},
+                title="Evolución Anual TVEC por Rubro (MM COP)",
+                labels={"Anio": "", "Valor_MM": "Valor TVEC (MM COP)", "Rubro_Corto": ""},
             )
+            fig_tvyr.update_traces(hovertemplate="<b>%{x}</b><br>COP $%{y:,.2f} MM<extra></extra>")
             fig_tvyr.update_xaxes(dtick=1)
             st.plotly_chart(style_plotly(fig_tvyr, height=275), width="stretch")
 
@@ -1135,7 +1145,7 @@ with tab3:
             fig_tam = px.pie(
                 tam_agg, names="Tamano_Proveedor_TVEC", values="Valor_MM", hole=0.52,
                 color_discrete_sequence=[CCE_NAVY, CCE_OCHRE, CCE_STEEL, CCE_BURGUNDY, "#468AD4", "#94A3B8", "#CBD5E1"],
-                title="Participación por Tamaño Empresarial en TVEC ($ MM)",
+                title="Participación por Tamaño Empresarial en TVEC (MM COP)",
             )
             fig_tam.update_traces(textinfo="percent+label", textposition="outside")
             st.plotly_chart(style_plotly(fig_tam, height=340, legend_top=False), width="stretch")
@@ -1147,7 +1157,7 @@ with tab3:
                 width="stretch",
                 column_config={
                     "Tamano_Proveedor_TVEC": st.column_config.TextColumn("Tamaño Proveedor"),
-                    "Valor_MM": st.column_config.NumberColumn("Valor TVEC ($ MM)", format="$ %,.2f"),
+                    "Valor_MM": st.column_config.NumberColumn("Valor TVEC (MM COP)", format="COP $ %,.2f"),
                     "% TVEC": st.column_config.ProgressColumn("% Participación", min_value=0, max_value=100, format="%.1f%%"),
                     "Ordenes": st.column_config.NumberColumn("Órdenes", format="%,d"),
                     "Proveedores": st.column_config.NumberColumn("Proveedores Únicos", format="%,d"),
@@ -1197,9 +1207,9 @@ with tab4:
             fig_e = px.bar(
                 top_e, y="Label", x="Valor_MM", orientation="h", color_discrete_sequence=[CCE_NAVY],
                 text=[fmt_mm(v, 0) for v in top_e["Valor_MM"]], custom_data=["Entidad", "Contratos"],
-                title="Top 15 Entidades Compradoras ($ MM)", labels={"Label": "", "Valor_MM": "Valor ($ MM)"},
+                title="Top 15 Entidades Compradoras (MM COP)", labels={"Label": "", "Valor_MM": "Valor (MM COP)"},
             )
-            fig_e.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>$%{x:,.2f} MM | %{customdata[1]:,} regs<extra></extra>")
+            fig_e.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>COP $%{x:,.2f} MM | %{customdata[1]:,} regs<extra></extra>")
             fig_e.update_xaxes(range=[0, float(top_e["Valor_MM"].max()) * 1.24])
             st.plotly_chart(style_plotly(fig_e, height=400, legend_top=False), width="stretch")
 
@@ -1216,9 +1226,9 @@ with tab4:
             fig_p = px.bar(
                 top_p, y="Label", x="Valor_MM", orientation="h", color_discrete_sequence=[CCE_BURGUNDY],
                 text=[fmt_mm(v, 0) for v in top_p["Valor_MM"]], custom_data=["Proveedor", "Contratos"],
-                title="Top 15 Proveedores Contratistas ($ MM)", labels={"Label": "", "Valor_MM": "Valor ($ MM)"},
+                title="Top 15 Proveedores Contratistas (MM COP)", labels={"Label": "", "Valor_MM": "Valor (MM COP)"},
             )
-            fig_p.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>$%{x:,.2f} MM | %{customdata[1]:,} regs<extra></extra>")
+            fig_p.update_traces(textposition="outside", hovertemplate="<b>%{customdata[0]}</b><br>COP $%{x:,.2f} MM | %{customdata[1]:,} regs<extra></extra>")
             fig_p.update_xaxes(range=[0, float(top_p["Valor_MM"].max()) * 1.24])
             st.plotly_chart(style_plotly(fig_p, height=400, legend_top=False), width="stretch")
 
@@ -1253,7 +1263,7 @@ with tab4:
                 "Entidad": st.column_config.TextColumn("Entidad", width="medium"),
                 "Proveedor": st.column_config.TextColumn("Proveedor", width="medium"),
                 "Modalidad": st.column_config.TextColumn("Modalidad", width="small"),
-                "Valor_MM": st.column_config.NumberColumn("Valor ($ MM)", format="$ %,.2f"),
+                "Valor_MM": st.column_config.NumberColumn("Valor (MM COP)", format="COP $ %,.2f"),
                 "Objeto": st.column_config.TextColumn("Objeto / Artículos", width="large"),
                 "Enlace": st.column_config.LinkColumn("Enlace", display_text="Abrir 🔗", width="small"),
             },
@@ -1266,7 +1276,7 @@ st.markdown(
     "<div style='font-size:0.78rem;color:#64748B;text-align:center;'>"
     "Agencia Nacional de Contratación Pública – Colombia Compra Eficiente (ANCP–CCE) · "
     "Fuente: <code>Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx</code> (Corte 21/12/2026) · "
-    "Unidad monetaria unificada: Miles de Millones COP ($ MM)"
+    "Unidad monetaria unificada: Miles de Millones COP (MM COP)"
     "</div>",
     unsafe_allow_html=True,
 )
