@@ -17,6 +17,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 # ==============================================================================
 # CONFIGURACIÓN DE PÁGINA E IDENTIDAD VISUAL 2026 ANCP-CCE
@@ -33,6 +34,35 @@ st.set_page_config(
     page_icon="🇨🇴",
     layout="wide",
     initial_sidebar_state="expanded",
+)
+
+# ==============================================================================
+# BLOQUEO DE TRADUCCIÓN AUTOMÁTICA DEL NAVEGADOR (EVITA "$997 MM" -> "millones de dólares")
+# ==============================================================================
+components.html(
+    """
+    <script>
+        (function() {
+            try {
+                const doc = window.parent.document;
+                doc.documentElement.setAttribute('lang', 'es-CO');
+                doc.documentElement.setAttribute('translate', 'no');
+                doc.documentElement.classList.add('notranslate');
+                if (doc.body) {
+                    doc.body.setAttribute('translate', 'no');
+                    doc.body.classList.add('notranslate');
+                }
+                if (!doc.querySelector('meta[name="google"][content="notranslate"]')) {
+                    const meta = doc.createElement('meta');
+                    meta.name = 'google';
+                    meta.content = 'notranslate';
+                    doc.head.appendChild(meta);
+                }
+            } catch (e) {}
+        })();
+    </script>
+    """,
+    height=0,
 )
 
 CCE_NAVY = "#18437F"
@@ -147,7 +177,7 @@ def get_logo_b64() -> str:
 
 def kpi_card(title: str, value: str, sub: str = "", accent: str = CCE_NAVY) -> str:
     return f"""
-    <div class="cce-kpi" style="border-left: 4px solid {accent};">
+    <div class="cce-kpi notranslate" translate="no" style="border-left: 4px solid {accent};">
         <div class="cce-kpi-title">{title}</div>
         <div class="cce-kpi-val" style="color: {accent};">{value}</div>
         <div class="cce-kpi-sub">{sub}</div>
@@ -157,7 +187,7 @@ def kpi_card(title: str, value: str, sub: str = "", accent: str = CCE_NAVY) -> s
 
 def story_card(num: str, title: str, headline: str, body: str, accent: str) -> str:
     return f"""
-    <div class="cce-story" style="border-left: 5px solid {accent};">
+    <div class="cce-story notranslate" translate="no" style="border-left: 5px solid {accent};">
         <div class="cce-story-hdr">
             <span class="cce-badge" style="background:{accent};">{num}</span>
             <span class="cce-story-title">{title}</span>
@@ -217,6 +247,12 @@ def style_plotly(fig: go.Figure, height: int = 380, legend_top: bool = True) -> 
 st.markdown(
     """
 <style>
+    /* Evitar traducción automática en gráficos Plotly, SVG y tarjetas */
+    .js-plotly-plot, .plotly, .plot-container, svg, text,
+    .cce-kpi, .cce-story, .cce-banner, .cce-callout, .cce-callout-warn {
+        translate: no !important;
+    }
+
     .stApp { background-color: #F4F6F9; }
     [data-testid="stHeader"] {
         background-color: rgba(244, 246, 249, 0.92);
@@ -488,7 +524,7 @@ fecha_corte_str = max_date.strftime("%d/%m/%Y") if pd.notna(max_date) else "21/1
 
 st.markdown(
     f"""
-<div class="cce-banner">
+<div class="cce-banner notranslate" translate="no">
     <div class="cce-banner-left">
         {logo_html}
         <div>
@@ -648,7 +684,7 @@ with tab0:
         st.markdown(
             story_card(
                 "01", "La Fotografía del Gasto Esencial",
-                f"{fmt_b(tot_val_mm)} movilizados en 5 categorías para operar el Estado",
+                f"{fmt_b(tot_val_mm)} movilizados en 5 categorías críticas para operar el Estado",
                 f"Entre 2021 y 2026 (corte {fecha_corte_str}), <b>{fmt_int(n_ent)}</b> entidades compradoras contrataron con <b>{fmt_int(n_prov)}</b> proveedores únicos en Tecnología, Vigilancia, Aseo y cafetería, Tiquetes y Papelería. Solo <b>Tecnología ({fmt_b(ti_tot)})</b> y <b>Vigilancia ({fmt_b(vig_tot)})</b> concentran el <b>{fmt_pct(pct_top2)}</b> del gasto total.",
                 CCE_NAVY,
             ),
@@ -729,7 +765,7 @@ with tab0:
         )
         st.markdown(
             """
-            <div class="cce-callout">
+            <div class="cce-callout notranslate" translate="no">
                 <b>Fuente oficial:</b> <code>Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx</code>
                 (<b>229.378</b> registros/órdenes por <b>COP $77.659,47 MM</b>; 22 instrumentos TVEC válidos de Aseo,
                 Tecnología, Papelería y Tiquetes, excluyendo órdenes canceladas e instrumentos fuera de rubro).
@@ -744,7 +780,6 @@ with tab0:
 # TAB 1: PANORAMA NACIONAL Y MAPA COROPLÉTICO DEPARTAMENTAL
 # ------------------------------------------------------------------------------
 with tab1:
-    # Agregación sobre los 33 departamentos DANE (incluye ceros si filtro deja vacíos)
     dep_agg = (
         df.groupby("Departamento", observed=True)
         .agg(
@@ -818,8 +853,7 @@ with tab1:
         )
         st.plotly_chart(fig_map, width="stretch")
 
-        # Barra visual de leyenda degradada azul idéntica a la línea CCE
-        legend_html = '<div class="cce-legend-strip">'
+        legend_html = '<div class="cce-legend-strip notranslate" translate="no">'
         for lbl, hex_c, _ in MAP_RANGES:
             cnt_r = int((dep_map["Rango"] == lbl).sum())
             legend_html += f'<div class="cce-legend-item"><div class="cce-legend-bar" style="background:{hex_c};"></div>{lbl}<br><span style="color:#64748B;font-weight:500;">({cnt_r} dptos)</span></div>'
@@ -834,7 +868,6 @@ with tab1:
             )
 
     with col_time:
-        # Evolución Anual SECOP vs TVEC + línea % TVEC
         yr_agg = (
             df.groupby(["Anio", "Canal"], observed=True)["Valor_MM"]
             .sum()
@@ -878,7 +911,6 @@ with tab1:
         )
         st.plotly_chart(style_plotly(fig_yr, height=315), width="stretch")
 
-        # Estacionalidad mensual interanual
         mes_agg = (
             df.groupby(["Anio", "Mes_Num", "Mes_Corto"], observed=True)["Valor_MM"]
             .sum()
@@ -899,7 +931,6 @@ with tab1:
         fig_mes.update_traces(line=dict(width=2.2), hovertemplate="<b>%{x}</b><br>COP $%{y:,.2f} MM<extra></extra>")
         st.plotly_chart(style_plotly(fig_mes, height=315), width="stretch")
 
-    # Fila inferior: Top 15 Departamentos
     st.markdown("#### 📍 Top 15 Departamentos por Cuantía Contratada (MM COP)")
     top_dep = dep_map.sort_values("Valor_MM", ascending=False).head(15).sort_values("Valor_MM", ascending=True)
     fig_tdep = go.Figure()
@@ -928,7 +959,6 @@ with tab2:
 
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
 
-    # Matriz Rubro x Vigencia interactiva
     c_ctrl1, c_ctrl2 = st.columns([1, 1])
     with c_ctrl1:
         mat_metric = st.radio("Métrica de la matriz Rubro × Vigencia:", ["Valor (MM COP)", "N° Registros / Órdenes"], horizontal=True)
@@ -960,7 +990,6 @@ with tab2:
 
     col_p2a, col_p2b = st.columns(2, gap="medium")
     with col_p2a:
-        # Transición SECOP I vs SECOP II vs TVEC
         pl_yr = (
             df.groupby(["Anio", "Plataforma"], observed=True)["Valor_MM"]
             .sum()
@@ -978,7 +1007,6 @@ with tab2:
         st.plotly_chart(style_plotly(fig_pl, height=340), width="stretch")
 
     with col_p2b:
-        # Combo Valor vs Volumen
         dyn = df.groupby("Anio", observed=True).agg(Valor_MM=("Valor_MM", "sum"), Registros=("ID_Registro", "count")).reset_index()
         fig_dyn = go.Figure()
         fig_dyn.add_trace(go.Bar(
@@ -1062,7 +1090,7 @@ with tab3:
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
     st.markdown(
         f"""
-        <div class="cce-callout-warn">
+        <div class="cce-callout-warn notranslate" translate="no">
             <b>Mensaje clave para toma de decisiones AMP:</b> En <code>Consolidado v3 1</code>, <b>Aseo y cafetería</b> ya canaliza el
             <b>{fmt_pct(pct_aseo_tvec)}</b> de su gasto por Tienda Virtual y <b>Tecnología</b> el <b>{fmt_pct(pct_ti_tvec)}</b>.
             Entretanto, <b>Vigilancia</b> (sin AMP), <b>Papelería</b> (solo 3 órdenes en 2021) y <b>Tiquetes</b> (órdenes solo hasta 2023)
@@ -1097,7 +1125,6 @@ with tab3:
             st.info("No hay órdenes TVEC con los filtros actuales.")
 
     with col_t3b:
-        # Brecha de agregación 100% apilada por rubro
         br_agg = (
             df.groupby(["Rubro", "Canal"], observed=True)["Valor_MM"]
             .sum()
@@ -1118,7 +1145,6 @@ with tab3:
         fig_br.update_xaxes(range=[0, 100], ticksuffix="%")
         st.plotly_chart(style_plotly(fig_br, height=275), width="stretch")
 
-        # Evolución anual TVEC Aseo vs Tecnología
         if not df_tvec.empty:
             tv_yr = df_tvec.groupby(["Anio", "Rubro_Corto"], observed=True)["Valor_MM"].sum().reset_index()
             fig_tvyr = px.bar(
@@ -1131,7 +1157,6 @@ with tab3:
             fig_tvyr.update_xaxes(dtick=1)
             st.plotly_chart(style_plotly(fig_tvyr, height=275), width="stretch")
 
-    # Tamaño empresarial proveedor TVEC
     if not df_tvec.empty:
         col_tam1, col_tam2 = st.columns([1.0, 1.2], gap="medium")
         tam_agg = (
@@ -1232,7 +1257,6 @@ with tab4:
             fig_p.update_xaxes(range=[0, float(top_p["Valor_MM"].max()) * 1.24])
             st.plotly_chart(style_plotly(fig_p, height=400, legend_top=False), width="stretch")
 
-        # Tabla Auditable con Enlace Directo + Descarga CSV
         col_hdr_tbl, col_dl = st.columns([3, 1])
         with col_hdr_tbl:
             st.markdown("#### 📄 Tabla Contractual Auditable (Top 500 de mayor cuantía con enlace directo SECOP / TVEC)")
@@ -1273,7 +1297,7 @@ with tab4:
 # Footer institucional
 st.markdown(
     "<hr style='margin:16px 0 8px 0;border-color:#D8E0EA;'/>"
-    "<div style='font-size:0.78rem;color:#64748B;text-align:center;'>"
+    "<div class='notranslate' translate='no' style='font-size:0.78rem;color:#64748B;text-align:center;'>"
     "Agencia Nacional de Contratación Pública – Colombia Compra Eficiente (ANCP–CCE) · "
     "Fuente: <code>Consolidado_SECOP_TVEC_Rubros_2021_2026_v3 1.xlsx</code> (Corte 21/12/2026) · "
     "Unidad monetaria unificada: Miles de Millones COP (MM COP)"
