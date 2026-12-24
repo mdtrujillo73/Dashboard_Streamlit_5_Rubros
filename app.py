@@ -642,7 +642,7 @@ with tab0:
 
     left_st, right_st = st.columns([1.18, 1.0], gap="large")
     with left_st:
-        st.markdown("#### 📖 Storytelling Ejecutivo (Cifras Dinámicas en Vivo)")
+        st.markdown("#### 📖 Cifras Dinámicas")
         st.markdown(
             story_card(
                 "01", "La Fotografía del Gasto Esencial",
@@ -1140,7 +1140,7 @@ with tab3:
             fig_tam.update_traces(textinfo="percent+label", textposition="outside")
             st.plotly_chart(style_plotly(fig_tam, height=340, legend_top=False), width="stretch")
         with col_tam2:
-            st.markdown("#### 🏢 Democratización de la Compra Pública en TVEC (UT y MiPymes)")
+            st.markdown("#### 🏢 Compra Pública en TVEC (UT y MiPymes)")
             st.dataframe(
                 tam_agg,
                 hide_index=True,
