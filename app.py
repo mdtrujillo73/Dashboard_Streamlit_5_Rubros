@@ -603,7 +603,7 @@ val_amp_oport_mm = float(df[(df["Rubro"].isin(["1. Vigilancia", "2. Papelería",
 # NAVEGACIÓN PRINCIPAL EN 5 PESTAÑAS
 # ==============================================================================
 tab0, tab1, tab2, tab3, tab4 = st.tabs([
-    "🏠 Inicio y Storytelling",
+    "🏠 Inicio",
     "🗺️ 1. Panorama y Mapa",
     "📊 2. Rubros y Evolución",
     "🛒 3. Tienda Virtual (TVEC)",
