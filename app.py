@@ -684,7 +684,7 @@ with tab0:
         st.markdown(
             story_card(
                 "01", "La Fotografía del Gasto Esencial",
-                f"{fmt_b(tot_val_mm)} movilizados en 5 categorías críticas para operar el Estado",
+                f"{fmt_b(tot_val_mm)} movilizados en 5 categorías para operar el Estado",
                 f"Entre 2021 y 2026 (corte {fecha_corte_str}), <b>{fmt_int(n_ent)}</b> entidades compradoras contrataron con <b>{fmt_int(n_prov)}</b> proveedores únicos en Tecnología, Vigilancia, Aseo y cafetería, Tiquetes y Papelería. Solo <b>Tecnología ({fmt_b(ti_tot)})</b> y <b>Vigilancia ({fmt_b(vig_tot)})</b> concentran el <b>{fmt_pct(pct_top2)}</b> del gasto total.",
                 CCE_NAVY,
             ),
